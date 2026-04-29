@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html>
+
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="initial-scale=1,maximum-scale=1,user-scalable=no">
+        <title>HLB Recommendations</title>
+
+        <style>
+            html,
+            body {
+                padding: 0;
+                margin: 0;
+                height: 100%;
+                width: 100%;
+            }
+
+            .viewDivBase {
+                position: relative;
+                padding: 0;
+                margin: 0;
+                height: 100%;
+                width: 100%;
+            }
+
+            #info {
+                color: #444;
+                font-family: "Avenir Next W00", "Helvetica Neue", Helvetica, Arial, sans-serif;
+                position: relative;
+                top: auto;
+                right: auto;
+                min-width: 100% !important;
+                text-align: left;
+                border-bottom: 1px;
+                border-top: .5pt;
+                border-right: .5pt;
+                border-left: .5pt;
+                border-color: lightgray;
+                border-style: solid;
+                background-color: #ffffff;
+                z-index: 1000
+            }
+
+            #navBar {
+                position: absolute;
+                top: 55px;
+                left: 55px;
+            }
+
+            #branding {
+                position: absolute;
+                bottom: 15px;
+                left: 10px
+            }
+
+            h3.esri-widget__heading {
+                font-size: 11px !important;
+            }
+
+            .esri-legend {
+                display: none
+            }
+
+            .esri-legend__layer-table {
+                margin-bottom: 0px !important;
+            }
+
+            .esri-component.esri-widget--panel {
+                width: 250px !important;
+                padding: 0px 5px !important;
+            }
+
+            .BannerDiv {
+                padding-top: 2.5px !important;
+                padding-bottom: 2.5px !important;
+            }
+
+            p {
+                display: block;
+                margin-block-start: 10px;
+                margin-block-end: 10px;
+                margin-inline-start: 10px;
+                margin-inline-end: 10px;
+            }
+
+            .chkLabel {
+                font-size: 18px;
+            }
+
+            @media (max-width: 600px) {
+                #info {
+                    position: relative;
+                    top: auto;
+                    right: auto;
+                    min-width: 100% !important;
+                }
+
+                #branding {
+                    bottom: 5px;
+                    left: 5px
+                }
+
+                .chkLabel {
+                    font-size: 15px;
+                }
+            }
+        </style>
+
+
+        <link rel="stylesheet" href="https://js.arcgis.com/4.7/dijit/themes/claro/claro.css">
+        <link rel="stylesheet" href="https://js.arcgis.com/4.10/esri/css/main.css">
+        <script src="http://code.jquery.com/jquery-3.3.1.slim.min.js" integrity="sha256-3edrmyuQ0w65f8gfBsqowzjJe2iM6n0nKciPUp8y+7E=" crossorigin="anonymous"></script>
+        <script src="https://js.arcgis.com/4.10/"></script>
+
+        <script>
+            var distance;
+            var mp;
+
+            require([
+                "esri/Map",
+                "esri/views/SceneView",
+                "esri/views/MapView",
+                "esri/layers/FeatureLayer",
+                "esri/layers/GraphicsLayer",
+                "esri/Graphic",
+                "esri/geometry/Geometry",
+                "esri/geometry/geometryEngine",
+                "esri/geometry/support/webMercatorUtils",
+                "esri/tasks/support/Query",
+                "dojo/_base/Color",
+                "esri/symbols/SimpleFillSymbol",
+                "esri/renderers/SimpleRenderer",
+                "esri/widgets/Search",
+                "esri/widgets/LayerList",
+                "esri/widgets/Legend"
+            ], function(
+                    Map,
+                     SceneView,
+                     MapView,
+                     FeatureLayer,
+                     GraphicsLayer,
+                     Graphic,
+                     Geometry,
+                     geometryEngine,
+                     webMercatorUtils,
+                     Query,
+                     Color,
+                     SimpleFillSymbol,
+                     SimpleRenderer,
+                     Search,
+                     LayerList,
+                     Legend
+                    ) {
+
+                $('#2mi').hide();
+                $('#5mi').hide();
+                $('#2miHead').hide();
+                $('#5miHead').hide();
+                $('#10mi').hide();
+                $('#info').show();
+
+                var HLB = new FeatureLayer({
+                    url: "https://geodata.ucanr.edu/arcgis/rest/services/ACP_Web/ACPQ/FeatureServer/",
+                    layerId: 14,
+                    title: "Infected tree detections (sq. mi. grid)"
+                });
+
+                HLB.renderer = new SimpleRenderer({
+                    symbol: new SimpleFillSymbol({
+                        color: [255, 0, 0, 1],
+                        outline: { // autocasts as new SimpleLineSymbol()
+                            color: [70, 70, 70],
+                            width: 1
+                        }
+                    })
+                });
+
+                var ACP = new FeatureLayer({
+                    url: "https://geodata.ucanr.edu/arcgis/rest/services/ACP_Web/ACPQ/FeatureServer/",
+                    layerId: 15,
+                    title: "Infected psyllid detections (sq. mi. grid)"
+                });
+
+                ACP.renderer = new SimpleRenderer({
+                    symbol: new SimpleFillSymbol({
+                        color: [0, 0, 255, 1],
+                        outline: { // autocasts as new SimpleLineSymbol()
+                            color: [70, 70, 70],
+                            width: 1
+                        }
+                    })
+                });
+
+                var citrusFull = new FeatureLayer({
+                    url: "https://geodata.ucanr.edu/arcgis/rest/services/ACP_Web/ACPQ/FeatureServer/",
+                    layerId: 4,
+                    title: "Commercial Citrus (> 1:500,000 scale)"
+                });
+
+                var Citrus = new FeatureLayer({
+                    url: "https://geodata.ucanr.edu/arcgis/rest/services/ACP_Web/ACPQ/FeatureServer/",
+                    layerId: 9,
+                    title: "Commercial Citrus (< 1:500,000 scale)"
+                });
+
+                var PMAs = new FeatureLayer({
+                    url: "https://geodata.ucanr.edu/arcgis/rest/services/ACP_Web/ACPQ/FeatureServer/",
+                    layerId: 6,
+                    title: "Psyllid Management Areas"
+                });
+
+                var map = new Map({
+                    basemap: "topo-vector",
+                    layers: [ACP, HLB, Citrus, citrusFull, PMAs]
+                });
+
+                // Add two graphics layers to map: one for points, another for buffers
+
+                var bufferLayer = new GraphicsLayer({
+                    listMode: "hide"
+                });
+                var pointLayer = new GraphicsLayer({
+                    listMode: "hide"
+                });
+                map.addMany([bufferLayer, pointLayer]);
+
+                var viewOptions = {
+                    map: map,
+                    center: [-119.44944, 37.16611],
+                    zoom: 6
+                };
+
+
+                var view = new MapView(viewOptions);
+                view.container = "viewDiv";
+
+
+                var legend = new Legend({
+                    view: view
+
+                });
+
+                view.ui.add(legend, "top-left");
+
+                var polySym = {
+                    type: "simple-fill", // autocasts as new SimpleFillSymbol()
+                    color: [255, 255, 255, 0],
+                    outline: {
+                        color: [255, 0, 0, 1],
+                        width: 2
+                    }
+                };
+
+                var polySym2 = {
+                    type: "simple-fill", // autocasts as new SimpleFillSymbol()
+                    color: [255, 255, 255, 0],
+                    outline: {
+                        color: [255, 255, 0, 1],
+                        width: 2
+                    }
+                };
+
+                var polySym3 = {
+                    type: "simple-fill", // autocasts as new SimpleFillSymbol()
+                    color: [255, 255, 255, 0],
+                    outline: {
+                        color: [0, 128, 0, 1],
+                        width: 2
+                    }
+                };
+
+
+                var pointSym = {
+                    type: "simple-marker", // autocasts as new SimpleMarkerSymbol()
+                    color: [255, 255, 255],
+                    outline: {
+                        color: [0, 0, 0],
+                        width: 1
+                    },
+                    size: 7
+                };
+
+                var searchWidget = new Search({
+                    view: view,
+                    popupEnabled: false
+                });
+                // Adds the search widget below other elements in
+                // the top left corner of the view
+                view.ui.add(searchWidget, {
+                    position: "top-left",
+                    index: 0
+                });
+
+                view.on("click", function(event) {
+                    bufferPoint(event.mapPoint);
+                });
+
+                searchWidget.on("select-result", function(event) {
+                    bufferPoint(event.result.feature.geometry);
+                });
+
+
+                function bufferPoint(point) {
+
+                    view.center = [point.longitude, point.latitude];
+                    view.zoom = 11;
+
+                    var buffer = geometryEngine.geodesicBuffer(point, 1, "miles");
+
+                    var buffer2 = geometryEngine.geodesicBuffer(point, 5, "miles");
+
+
+                    var query = HLB.createQuery();
+                    query.geometry = point;
+                    query.distance = 2;
+                    query.units = "miles";
+                    query.returnGeometry = true;
+                    query.outFields = ["*"];
+
+                    HLB.queryFeatures(query).then(function(results) {
+                        // prints the array of result graphics to the console
+                        //console.log(results.features);
+                        if (results.features.length > 0) {
+                            clearGraphics();
+
+                            pointLayer.add(new Graphic({
+                                geometry: point,
+                                symbol: pointSym
+                            }));
+
+                            bufferLayer.add(new Graphic({
+                                geometry: buffer2,
+                                symbol: polySym2
+                            }));
+                            bufferLayer.add(new Graphic({
+                                geometry: buffer,
+                                symbol: polySym
+                            }));
+                            distance = 2;
+                            $('#intro').hide();
+                            $('#5mi').hide();
+                            $('#5miHead').hide();
+                            $('#10mi').hide();
+                            $('#2mi').show();
+                            $('#2miHead').show();
+                        } else {
+
+                            query.geometry = point;
+                            query.distance = 5;
+                            query.units = "miles";
+                            query.returnGeometry = true;
+                            query.outFields = ["*"];
+
+                            HLB.queryFeatures(query).then(function(results) {
+                                // prints the array of result graphics to the console
+                                //console.log(results.features);
+                                if (results.features.length > 0) {
+
+                                    clearGraphics();
+
+                                    pointLayer.add(new Graphic({
+                                        geometry: point,
+                                        symbol: pointSym
+                                    }));
+                                    bufferLayer.add(new Graphic({
+                                        geometry: buffer2,
+                                        symbol: polySym2
+                                    }));
+                                    bufferLayer.add(new Graphic({
+                                        geometry: buffer,
+                                        symbol: polySym
+                                    }));
+                                    distance = 5;
+                                    $('#intro').hide();
+                                    $('#2mi').hide();
+                                    $('#2miHead').hide();
+                                    $('#10mi').hide();
+                                    $('#5mi').show();
+                                    $('#5miHead').show();
+                                } else {
+                                    clearGraphics();
+
+                                    pointLayer.add(new Graphic({
+                                        geometry: point,
+                                        symbol: pointSym
+                                    }));
+                                    bufferLayer.add(new Graphic({
+                                        geometry: buffer2,
+                                        symbol: polySym3
+                                    }));
+                                    distance = 10;
+                                    $('#intro').hide();
+                                    $('#2mi').hide();
+                                    $('#5mi').hide();
+                                    $('#2miHead').hide();
+                                    $('#5miHead').hide();
+                                    $('#10mi').show();
+                                }
+                            });
+
+                        }
+                    });
+
+                    /**
+                 * Clears all graphics from all GraphicsLayers
+                 */
+                    function clearGraphics() {
+                        pointLayer.removeAll();
+                        bufferLayer.removeAll();
+                    }
+                }
+
+                /* $("#legendButton").click(function() {
+                    $(".esri-legend").toggle();
+                });
+*/
+            });
+        </script>
+    </head>
+
+    <body>
+        <div id="info" style="display: none">
+            <div id="2mi">
+                <div>
+                    <p class="chkLabel">
+                        Your grove is within 5 miles of an HLB detection in a psyllid (blue box) or tree (red box). The <strong style="color: red">red ring shows < 1 mile</strong> and the <strong style="color: gold">yellow ring shows 1-5 miles</strong> distance from infection. Intensify psyllid control and regularly test the perimeter of your orchard for HLB. See the <a href="https://citrusinsider.org/psyllid-and-disease-control/voluntary-best-practices-for-growers-response-to-huanglongbing/">voluntary grower response plan</a> for more details.
+                        </p>
+                </div>
+            </div>
+            <div id="5mi">
+                <div>
+                    <p class="chkLabel">
+                        Your grove is within 5 miles of an HLB detection in a psyllid (blue box) or tree (red box). The <strong style="color: red">red ring shows < 1 mile</strong> and the <strong style="color: gold">yellow ring shows 1-5 miles</strong> distance from infection. Intensify psyllid control and regularly test the perimeter of your orchard for HLB. See the <a href="https://citrusinsider.org/psyllid-and-disease-control/voluntary-best-practices-for-growers-response-to-huanglongbing/">voluntary grower response plan</a> for more details.
+                        </p>
+                </div>
+            </div>
+            <div id="10mi">
+                <div>
+                    <p class="chkLabel">
+                        Your grove is more than <strong style="color: green">5 miles</strong> from an HLB detection in a psyllid (blue box) or tree (red box). Manage psyllids to minimize spread of the disease to your area. See the <a href="https://citrusinsider.org/psyllid-and-disease-control/voluntary-best-practices-for-growers-response-to-huanglongbing/">voluntary grower response plan</a> for more details.
+
+                    </p>
+                </div>
+            </div>
+            <div id="intro">
+                <p class="chkLabel">
+                    <strong>HLB App for Citrus Growers: </strong>How close is HLB to my acreage?<br/>
+                    <strong>Click</strong> the map or use the <strong>Search Bar</strong> to specify your location.
+                </p>
+            </div>
+        </div>
+
+        <div class="viewDivBase" id="viewDiv">
+            <!-- <div id=navBar>
+<button class="action-button esri-icon-layer-list" id="legendButton" type="button" title="Legend"></button>
+</div>-->
+        </div>
+        <div id="branding"><a href="http://www.ucanr.edu" target="_blank"><img src="http://geoportal.ucanr.edu/logo/ANR_sm_color.png" height="80" width="80"/></a></div>
+    </body></html>

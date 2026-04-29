@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html>
+
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="initial-scale=1,maximum-scale=1,user-scalable=no">
+        <title>HLB Recommendations</title>
+
+        <style>
+            html,
+            body {
+                padding: 0;
+                margin: 0;
+                height: 100%;
+                width: 100%;
+            }
+
+            .viewDivBase {
+                padding: 0;
+                margin: 0;
+                height: 100%;
+                width: 100%;
+            }
+
+            #info {
+                color: #444;
+                font-family: "Avenir Next W00", "Helvetica Neue", Helvetica, Arial, sans-serif;
+                position: relative;
+                top: auto;
+                right: auto;
+                min-width: 100% !important;
+                text-align: left;
+                border-bottom: 1px;
+                border-top: .5pt;
+                border-right: .5pt;
+                border-left: .5pt;
+                border-color: lightgray;
+                border-style: solid;
+                background-color: #ffffff;
+                z-index: 1000
+            }
+
+            #branding {
+                position: absolute;
+                bottom: 15px;
+                left: 10px
+            }
+
+            .BannerDiv {
+                padding-top: 2.5px !important;
+                padding-bottom: 2.5px !important;
+            }
+
+            p {
+                display: block;
+                margin-block-start: 10px;
+                margin-block-end: 10px;
+                margin-inline-start: 10px;
+                margin-inline-end: 10px;
+            }
+
+            .chkLabel {
+                font-size: 18px;
+            }
+
+            @media (max-width: 600px) {
+                #info {
+                    position: relative;
+                    top: auto;
+                    right: auto;
+                    min-width: 100% !important;
+                }
+
+                #branding {
+                    bottom: 5px;
+                    left: 5px
+                }
+
+                .chkLabel {
+                    font-size: 15px;
+                }
+            }
+        </style>
+
+
+        <link rel="stylesheet" href="https://js.arcgis.com/4.10/esri/css/main.css">
+        <script src="https://code.jquery.com/jquery-3.3.1.slim.min.js" integrity="sha256-3edrmyuQ0w65f8gfBsqowzjJe2iM6n0nKciPUp8y+7E=" crossorigin="anonymous"></script>
+        <script src="https://js.arcgis.com/4.10/"></script>
+
+        <script>
+            var distance;
+            var mp;
+
+            require([
+                "esri/Map",
+                "esri/views/SceneView",
+                "esri/views/MapView",
+                "esri/layers/FeatureLayer",
+                "esri/layers/GraphicsLayer",
+                "esri/Graphic",
+                "esri/geometry/Geometry",
+                "esri/geometry/geometryEngine",
+                "esri/geometry/support/webMercatorUtils",
+                "esri/tasks/support/Query",
+                "dojo/_base/Color",
+                "esri/symbols/SimpleFillSymbol",
+                "esri/renderers/SimpleRenderer",
+                "esri/widgets/Search"
+            ], function(
+                    Map,
+                     SceneView,
+                     MapView,
+                     FeatureLayer,
+                     GraphicsLayer,
+                     Graphic,
+                     Geometry,
+                     geometryEngine,
+                     webMercatorUtils,
+                     Query,
+                     Color,
+                     SimpleFillSymbol,
+                     SimpleRenderer,
+                     Search
+                    ) {
+
+                $('#2mi').hide();
+                $('#5mi').hide();
+                $('#2miHead').hide();
+                $('#5miHead').hide();
+                $('#10mi').hide();
+                $('#info').show();
+
+                var HLB = new FeatureLayer({
+                    url: "https://geodata.ucanr.edu/arcgis/rest/services/ACP_Web/ACPQ/FeatureServer/",
+                    layerId: 14
+                });
+
+                HLB.renderer = new SimpleRenderer({
+                    symbol: new SimpleFillSymbol({
+                        color: [255, 0, 0, 0.5],
+                        outline: { // autocasts as new SimpleLineSymbol()
+                            color: [110, 110, 110],
+                            width: 1
+                        }
+                    })
+                });
+
+                var map = new Map({
+                    basemap: "topo-vector",
+                    layers: [HLB]
+                });
+
+                // Add two graphics layers to map: one for points, another for buffers
+
+                var bufferLayer = new GraphicsLayer();
+                var pointLayer = new GraphicsLayer();
+                map.addMany([bufferLayer, pointLayer]);
+
+                var viewOptions = {
+                    map: map,
+                    center: [-119.44944, 37.16611],
+                    zoom: 6
+                };
+
+
+                var view = new MapView(viewOptions);
+                view.container = "viewDiv";
+
+                var polySym = {
+                    type: "simple-fill", // autocasts as new SimpleFillSymbol()
+                    color: [255, 255, 255, 0],
+                    outline: {
+                        color: [255, 0, 0, 1],
+                        width: 2
+                    }
+                };
+
+                var polySym2 = {
+                    type: "simple-fill", // autocasts as new SimpleFillSymbol()
+                    color: [255, 255, 255, 0],
+                    outline: {
+                        color: [255, 255, 0, 1],
+                        width: 2
+                    }
+                };
+
+                var polySym3 = {
+                    type: "simple-fill", // autocasts as new SimpleFillSymbol()
+                    color: [255, 255, 255, 0],
+                    outline: {
+                        color: [0, 128, 0, 1],
+                        width: 2
+                    }
+                };
+
+
+                var pointSym = {
+                    type: "simple-marker", // autocasts as new SimpleMarkerSymbol()
+                    color: [255, 255, 255],
+                    outline: {
+                        color: [0, 0, 0],
+                        width: 1
+                    },
+                    size: 7
+                };
+
+                var searchWidget = new Search({
+                    view: view,
+                    popupEnabled: false
+                });
+                // Adds the search widget below other elements in
+                // the top left corner of the view
+                view.ui.add(searchWidget, {
+                    position: "top-left",
+                    index: 0
+                });
+
+                view.on("click", function(event) {
+                    bufferPoint(event.mapPoint);
+                });
+
+                searchWidget.on("select-result", function(event) {
+                    bufferPoint(event.result.feature.geometry);
+                });
+
+
+                function bufferPoint(point) {
+
+                    view.center = [point.longitude, point.latitude];
+                    view.zoom = 11;
+
+                    var buffer = geometryEngine.geodesicBuffer(point, 2, "miles");
+
+                    var buffer2 = geometryEngine.geodesicBuffer(point, 5, "miles");
+
+
+                    var query = HLB.createQuery();
+                    query.geometry = point;
+                    query.distance = 2;
+                    query.units = "miles";
+                    query.returnGeometry = true;
+                    query.outFields = ["*"];
+
+                    HLB.queryFeatures(query).then(function(results) {
+                        // prints the array of result graphics to the console
+                        //console.log(results.features);
+                        if (results.features.length > 0) {
+                            clearGraphics();
+
+                            pointLayer.add(new Graphic({
+                                geometry: point,
+                                symbol: pointSym
+                            }));
+
+                            bufferLayer.add(new Graphic({
+                                geometry: buffer2,
+                                symbol: polySym2
+                            }));
+                            bufferLayer.add(new Graphic({
+                                geometry: buffer,
+                                symbol: polySym
+                            }));
+                            distance = 2;
+                            $('#intro').hide();
+                            $('#5mi').hide();
+                            $('#5miHead').hide();
+                            $('#10mi').hide();
+                            $('#2mi').show();
+                            $('#2miHead').show();
+                        } else {
+
+                            query.geometry = point;
+                            query.distance = 5;
+                            query.units = "miles";
+                            query.returnGeometry = true;
+                            query.outFields = ["*"];
+
+                            HLB.queryFeatures(query).then(function(results) {
+                                // prints the array of result graphics to the console
+                                //console.log(results.features);
+                                if (results.features.length > 0) {
+
+                                    clearGraphics();
+
+                                    pointLayer.add(new Graphic({
+                                        geometry: point,
+                                        symbol: pointSym
+                                    }));
+                                    bufferLayer.add(new Graphic({
+                                        geometry: buffer2,
+                                        symbol: polySym2
+                                    }));
+                                    bufferLayer.add(new Graphic({
+                                        geometry: buffer,
+                                        symbol: polySym
+                                    }));
+                                    distance = 5;
+                                    $('#intro').hide();
+                                    $('#2mi').hide();
+                                    $('#2miHead').hide();
+                                    $('#10mi').hide();
+                                    $('#5mi').show();
+                                    $('#5miHead').show();
+                                } else {
+                                    clearGraphics();
+
+                                    pointLayer.add(new Graphic({
+                                        geometry: point,
+                                        symbol: pointSym
+                                    }));
+                                    bufferLayer.add(new Graphic({
+                                        geometry: buffer2,
+                                        symbol: polySym3
+                                    }));
+                                    distance = 10;
+                                    $('#intro').hide();
+                                    $('#2mi').hide();
+                                    $('#5mi').hide();
+                                    $('#2miHead').hide();
+                                    $('#5miHead').hide();
+                                    $('#10mi').show();
+                                }
+                            });
+
+                        }
+                    });
+
+                    /**
+                 * Clears all graphics from all GraphicsLayers
+                 */
+                    function clearGraphics() {
+                        pointLayer.removeAll();
+                        bufferLayer.removeAll();
+                    }
+                }
+
+            });
+        </script>
+    </head>
+
+    <body>
+        <div id="info" style="display: none">
+            <div id="2mi">
+                <div class="BannerDiv" style="background-color: red;">
+                    <p class="chkLabel" style="color: white;"><strong>Remove and replace your tree with a non-citrus fruit tree.</strong></p>
+                </div>
+                <div>
+                    <p class="chkLabel">
+                        You are within <strong style="color: red">2 miles</strong> of an HLB detection (colored boxes). Tree removal is occurring near you and your tree is likely infected with HLB even if it is not showing symptoms.
+                    </p>
+                </div>
+            </div>
+            <div id="5mi">
+                <div class="BannerDiv" style="background-color: gold;">
+                    <p class="chkLabel"><strong>Consider replacing your tree with a non-citrus fruit tree.</strong></p>
+                </div>
+                <div>
+                    <p class="chkLabel">
+                        You are between <strong style="color: gold">2 to 5 miles</strong> from an HLB detection (colored boxes). Support treatments and testing for HLB by CDFA. Intensify protection of your citrus trees by treating with insecticides or covering them with psyllid-proof netting. 
+                    </p>
+                </div>
+            </div>
+            <div id="10mi">
+                <div>
+                    <p class="chkLabel">
+                        You are more than <strong style="color: green">5 miles</strong> from an HLB detection (colored boxes). Regularly check the map and protect citrus trees by treating for psyllids and controlling ants.
+                    </p>
+                </div>
+            </div>
+            <div id="intro">
+                <p class="chkLabel">
+                    <strong>Citrus Disease Search: </strong>How close to my home are HLB-infected trees and should I replace my citrus with noncitrus? <br/>
+                    <strong>Click</strong> the map or use the <strong>Search Bar</strong> to specify your location.
+                </p>
+            </div>
+        </div>
+        <div class="viewDivBase" id="viewDiv"></div>
+        <div id="branding"><a href="http://www.ucanr.edu" target="_blank"><img src="http://geoportal.ucanr.edu/logo/ANR_sm_color.png" height="80" width="80"/></a></div>
+    </body></html>
